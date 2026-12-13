@@ -1,0 +1,1979 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PIXEL DINER｜美食地圖</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Noto+Sans+TC:wght@700;900&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --cream-bg: #f6efe2;
+      --card-bg: #fbf6ec;
+      --diner-red: #c83e2b;
+      --diner-red-dark: #9c2b1c;
+      --diner-red-soft: #de7564;
+      --ink: #2b211a;
+      --ink-muted: #6b584a;
+      --gold-badge: #e6a938;
+      --gray-rank-bg: #d6d2cc;
+      --gray-rank-ink: #66615c;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: #1c1714;
+      font-family: "Noto Sans TC", sans-serif;
+      color: var(--ink);
+      overflow: hidden;
+      user-select: none;
+    }
+
+    img {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    .viewport-shell {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: #1c1714;
+      overflow: hidden;
+    }
+
+    .stage-canvas {
+      position: relative;
+      width: 1200px;
+      height: 800px;
+      flex-shrink: 0;
+      background-color: var(--cream-bg);
+      border: 3px solid var(--ink);
+      overflow: hidden;
+      transform-origin: center center;
+    }
+
+    .cover-screen {
+      position: absolute;
+      inset: 0;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(180deg, var(--diner-red) 0%, var(--diner-red) 48%, var(--cream-bg) 48%, var(--cream-bg) 100%);
+      transition: opacity 0.3s ease, transform 0.32s ease;
+    }
+
+    .cover-screen.is-hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(1.03);
+    }
+
+    .cover-divider-ribbon {
+      position: absolute;
+      left: -36px;
+      right: -36px;
+      top: calc(48% - 27px);
+      height: 54px;
+      background-color: var(--card-bg);
+      background-image:
+        linear-gradient(45deg, var(--ink) 25%, transparent 25%),
+        linear-gradient(-45deg, var(--ink) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, var(--ink) 75%),
+        linear-gradient(-45deg, transparent 75%, var(--ink) 75%);
+      background-size: 36px 36px;
+      background-position: 0 0, 0 18px, 18px -18px, -18px 0;
+      border-top: 2.5px solid var(--ink);
+      border-bottom: 2.5px solid var(--ink);
+      animation: ribbonFlow 5.5s linear infinite;
+    }
+
+    .cover-card {
+      position: relative;
+      z-index: 5;
+      width: 620px;
+      background: var(--card-bg);
+      border: 3px solid var(--ink);
+      border-radius: 20px;
+      padding: 36px 40px 32px;
+      text-align: center;
+      box-shadow: 0 10px 0 var(--ink), 0 22px 40px rgba(28, 23, 20, 0.35);
+    }
+
+    .cover-card::before {
+      content: "";
+      position: absolute;
+      inset: 7px;
+      border: 1.5px solid var(--ink);
+      border-radius: 13px;
+      pointer-events: none;
+    }
+
+    .cover-badges {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .cover-badge {
+      background: var(--cream-bg);
+      border: 2px solid var(--ink);
+      border-radius: 6px;
+      padding: 5px 12px;
+      font-family: "Press Start 2P", monospace;
+      font-size: 10px;
+    }
+
+    .cover-en {
+      font-family: "Press Start 2P", monospace;
+      font-size: 28px;
+      color: var(--diner-red);
+      text-shadow: 2px 2px 0 var(--ink);
+      margin-bottom: 10px;
+    }
+
+    .cover-zh {
+      font-size: 56px;
+      font-weight: 900;
+      letter-spacing: 6px;
+      line-height: 1.15;
+      margin-bottom: 10px;
+    }
+
+    .cover-sub {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink-muted);
+      margin-bottom: 26px;
+    }
+
+    .cover-actions {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+    }
+
+    .cover-enter-btn {
+      background: var(--diner-red);
+      color: var(--card-bg);
+      border: 2.5px solid var(--ink);
+      border-radius: 10px;
+      padding: 14px 36px;
+      font-family: "Press Start 2P", "Noto Sans TC", sans-serif;
+      font-size: 18px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 4px 4px 0 var(--ink);
+    }
+
+    .cover-enter-btn:hover {
+      background: var(--diner-red-dark);
+      transform: translate(-1px, -1px);
+    }
+
+    .cover-random-btn {
+      background: var(--gold-badge);
+      color: var(--ink);
+      border: 2.5px solid var(--ink);
+      border-radius: 10px;
+      padding: 14px 24px;
+      font-size: 16px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 4px 4px 0 var(--ink);
+    }
+
+    .cover-random-btn:hover {
+      filter: brightness(1.05);
+      transform: translate(-1px, -1px);
+    }
+
+    .checker-ribbon {
+      position: absolute;
+      left: -72px;
+      right: -72px;
+      height: 54px;
+      z-index: 2;
+      pointer-events: none;
+      background-color: transparent;
+      background-image:
+        linear-gradient(45deg, var(--diner-red-soft) 25%, transparent 25%),
+        linear-gradient(-45deg, var(--diner-red-soft) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, var(--diner-red-soft) 75%),
+        linear-gradient(-45deg, transparent 75%, var(--diner-red-soft) 75%);
+      background-size: 36px 36px;
+      background-position: 0 0, 0 18px, 18px -18px, -18px 0;
+      animation: ribbonFlow 5.5s linear infinite;
+    }
+
+    .ribbon-top {
+      top: 170px;
+      opacity: 0.9;
+    }
+
+    .ribbon-bottom {
+      top: 575px;
+      opacity: 0.9;
+    }
+
+    @keyframes ribbonFlow {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(36px); }
+    }
+
+    .top-left-btn {
+      position: absolute;
+      top: 24px;
+      left: 32px;
+      z-index: 40;
+      background: var(--card-bg);
+      border: 2.5px solid var(--ink);
+      border-radius: 8px;
+      padding: 9px 16px;
+      font-size: 14px;
+      font-weight: 900;
+      color: var(--ink);
+      box-shadow: 3px 3px 0 var(--ink);
+      cursor: pointer;
+    }
+
+    .top-left-btn:hover {
+      background: #f2e4ce;
+    }
+
+    .top-right-pill {
+      position: absolute;
+      top: 24px;
+      right: 32px;
+      z-index: 25;
+      background: var(--card-bg);
+      border: 2.5px solid var(--ink);
+      border-radius: 8px;
+      padding: 9px 16px;
+      font-family: "Press Start 2P", monospace;
+      font-size: 11px;
+      box-shadow: 3px 3px 0 var(--ink);
+    }
+
+    .online-sub {
+      position: absolute;
+      top: 70px;
+      right: 34px;
+      z-index: 25;
+      font-size: 13px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .online-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #2f9e44;
+      border: 1.5px solid var(--ink);
+    }
+
+    .online-dot.is-local {
+      background: #9e968e;
+    }
+
+    .menu-sign-stage {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 22;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transition: opacity 0.24s ease, transform 0.26s ease;
+    }
+
+    .menu-sign-stage.is-hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, -50%) scale(0.92);
+    }
+
+    .diner-menu-sign {
+      width: 440px;
+      background: var(--card-bg);
+      border: 3.5px solid var(--ink);
+      border-radius: 18px;
+      padding: 28px 32px;
+      text-align: center;
+      box-shadow: 0 10px 0 var(--ink), 0 22px 40px rgba(28, 23, 20, 0.3);
+      position: relative;
+      cursor: pointer;
+      transition: transform 0.16s ease;
+    }
+
+    .diner-menu-sign::before {
+      content: "";
+      position: absolute;
+      inset: 7px;
+      border: 1.5px dashed var(--ink);
+      border-radius: 12px;
+      pointer-events: none;
+    }
+
+    .diner-menu-sign:hover {
+      transform: translateY(-4px);
+    }
+
+    .sign-top-ribbon {
+      display: inline-block;
+      background: var(--diner-red);
+      color: var(--card-bg);
+      border: 2px solid var(--ink);
+      border-radius: 999px;
+      padding: 5px 18px;
+      font-family: "Press Start 2P", monospace;
+      font-size: 11px;
+      margin-bottom: 14px;
+      position: relative;
+      z-index: 2;
+    }
+
+    .sign-main-title {
+      font-size: 44px;
+      font-weight: 900;
+      letter-spacing: 6px;
+      color: var(--ink);
+      margin-bottom: 8px;
+      position: relative;
+      z-index: 2;
+    }
+
+    .sign-desc {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink-muted);
+      margin-bottom: 18px;
+      position: relative;
+      z-index: 2;
+    }
+
+    .sign-open-cta {
+      display: inline-block;
+      background: var(--gold-badge);
+      color: var(--ink);
+      border: 2.5px solid var(--ink);
+      border-radius: 10px;
+      padding: 10px 24px;
+      font-size: 15px;
+      font-weight: 900;
+      box-shadow: 3px 3px 0 var(--ink);
+      position: relative;
+      z-index: 2;
+    }
+
+    .dish-catalog-panel {
+      position: absolute;
+      left: 50%;
+      top: 51%;
+      width: 780px;
+      transform: translate(-50%, -50%) scale(0.94);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 30;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+    }
+
+    .dish-catalog-panel.is-open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    .catalog-card {
+      background: var(--card-bg);
+      border: 3.5px solid var(--ink);
+      border-radius: 20px;
+      padding: 24px 26px;
+      box-shadow: 0 10px 0 var(--ink), 0 24px 44px rgba(28, 23, 20, 0.35);
+      position: relative;
+    }
+
+    .catalog-card::before {
+      content: "";
+      position: absolute;
+      inset: 7px;
+      border: 1.5px solid var(--ink);
+      border-radius: 14px;
+      pointer-events: none;
+    }
+
+    .catalog-head {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+      border-bottom: 2px dashed var(--ink-muted);
+    }
+
+    .catalog-heading {
+      font-size: 22px;
+      font-weight: 900;
+    }
+
+    .catalog-close-btn {
+      background: var(--diner-red);
+      color: var(--card-bg);
+      border: 2px solid var(--ink);
+      border-radius: 50%;
+      width: 32px;
+      height: 32px;
+      font-size: 14px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .catalog-grid {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    .catalog-dish-btn {
+      background: #fdf9f1;
+      border: 2px solid var(--ink);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      box-shadow: 2px 2px 0 var(--ink);
+      transition: transform 0.12s ease, background 0.12s ease;
+    }
+
+    .catalog-dish-btn:hover {
+      background: #f8e4d4;
+      transform: translateY(-3px);
+    }
+
+    .catalog-dish-img {
+      width: 96px;
+      height: 82px;
+      object-fit: contain;
+      filter: drop-shadow(0 6px 6px rgba(43, 25, 14, 0.22));
+    }
+
+    .catalog-dish-name {
+      font-size: 15px;
+      font-weight: 900;
+      color: var(--ink);
+    }
+
+    .catalog-dish-kcal {
+      background: var(--diner-red);
+      color: var(--card-bg);
+      border: 1px solid var(--ink);
+      border-radius: 4px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .picked-food-stage {
+      position: absolute;
+      left: 50%;
+      top: 51%;
+      transform: translate(-50%, -50%);
+      z-index: 20;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .picked-food-stage.is-visible {
+      display: flex;
+    }
+
+    .picked-food-stage.is-shifted {
+      transform: translate(-50%, -50%) scale(0.82);
+    }
+
+    .picked-food-target {
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .picked-food-target:hover {
+      transform: translateY(-6px) scale(1.03);
+    }
+
+    .picked-food-img {
+      width: 560px;
+      height: 450px;
+      object-fit: contain;
+      transform-origin: center bottom;
+      transition: transform 0.16s steps(4);
+      filter: drop-shadow(0 20px 24px rgba(43, 25, 14, 0.36));
+    }
+
+    .picked-controls-row {
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .picked-food-pill {
+      background: var(--card-bg);
+      border: 2.5px solid var(--ink);
+      border-radius: 999px;
+      padding: 8px 22px;
+      font-size: 16px;
+      font-weight: 900;
+      box-shadow: 3px 3px 0 var(--ink);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .picked-food-pill span.sub-tip {
+      font-size: 12px;
+      color: var(--diner-red);
+    }
+
+    .bite-mini-btn {
+      background: var(--diner-red);
+      color: var(--card-bg);
+      border: 2.5px solid var(--ink);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 900;
+      box-shadow: 3px 3px 0 var(--ink);
+      cursor: pointer;
+    }
+
+    .bite-mini-btn:hover {
+      background: var(--diner-red-dark);
+    }
+
+    .refill-mini-btn {
+      background: var(--gold-badge);
+      color: var(--ink);
+      border: 2.5px solid var(--ink);
+      border-radius: 999px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 900;
+      box-shadow: 3px 3px 0 var(--ink);
+      cursor: pointer;
+    }
+
+    .side-mini-card {
+      position: absolute;
+      top: 51%;
+      width: 286px;
+      max-height: 560px;
+      overflow-y: auto;
+      background: var(--card-bg);
+      border: 3px solid var(--ink);
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 8px 0 var(--ink), 0 18px 32px rgba(28, 23, 20, 0.28);
+      z-index: 32;
+      opacity: 0;
+      pointer-events: none;
+      user-select: text;
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+    }
+
+    .left-rank-card {
+      left: 32px;
+      transform: translateY(-50%) translateX(-28px) scale(0.95);
+    }
+
+    .left-rank-card.is-open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(-50%) translateX(0) scale(1);
+    }
+
+    .right-detail-card {
+      right: 32px;
+      transform: translateY(-50%) translateX(28px) scale(0.95);
+    }
+
+    .right-detail-card.is-open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(-50%) translateX(0) scale(1);
+    }
+
+    .mini-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+      border-bottom: 1.5px dashed var(--ink-muted);
+      font-size: 12px;
+      font-weight: 900;
+      color: var(--ink-muted);
+    }
+
+    .mini-close-btn {
+      background: var(--diner-red);
+      color: var(--card-bg);
+      border: 2px solid var(--ink);
+      border-radius: 50%;
+      width: 26px;
+      height: 26px;
+      font-size: 12px;
+      font-weight: 900;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .rank-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .rank-row-btn {
+      width: 100%;
+      background: #fdf9f1;
+      border: 1.5px solid transparent;
+      border-radius: 8px;
+      padding: 6px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .rank-row-btn:hover {
+      background: #f3e8d6;
+      border-color: var(--ink);
+    }
+
+    .rank-row-btn.is-selected {
+      background: #f8e3d8;
+      border-color: var(--diner-red);
+    }
+
+    .rank-left-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .rank-badge {
+      width: 22px;
+      height: 22px;
+      flex-shrink: 0;
+      background: var(--diner-red);
+      color: var(--card-bg);
+      border: 1px solid var(--ink);
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .rank-badge.top-1 {
+      background: var(--gold-badge);
+      color: var(--ink);
+    }
+
+    .rank-badge.is-zero {
+      background: var(--gray-rank-bg);
+      color: var(--gray-rank-ink);
+      border-color: #9b958e;
+    }
+
+    .rank-name {
+      font-size: 13px;
+      font-weight: 900;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .kcal-tag {
+      background: var(--diner-red);
+      color: var(--card-bg);
+      border: 1px solid var(--ink);
+      border-radius: 4px;
+      padding: 2px 5px;
+      font-size: 10px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .right-rank-badge {
+      display: inline-block;
+      background: var(--gold-badge);
+      color: var(--ink);
+      border: 1.5px solid var(--ink);
+      border-radius: 999px;
+      padding: 3px 12px;
+      font-size: 12px;
+      font-weight: 900;
+      margin-bottom: 8px;
+    }
+
+    .right-rank-badge.is-zero {
+      background: var(--gray-rank-bg);
+      color: var(--gray-rank-ink);
+      border-color: #9b958e;
+    }
+
+    .detail-title {
+      font-size: 20px;
+      font-weight: 900;
+      line-height: 1.2;
+      margin-bottom: 4px;
+    }
+
+    .detail-kcal {
+      font-size: 13px;
+      font-weight: 900;
+      color: var(--diner-red);
+      margin-bottom: 10px;
+    }
+
+    .detail-sub-label {
+      font-size: 11px;
+      font-weight: 900;
+      color: var(--ink-muted);
+      margin-bottom: 5px;
+    }
+
+    .detail-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-bottom: 6px;
+    }
+
+    .detail-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #fdf9f1;
+      border: 1.5px solid var(--ink);
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .detail-tag.is-custom {
+      background: #fff7e6;
+      padding-right: 5px;
+    }
+
+    .detail-tag-text {
+      cursor: pointer;
+    }
+
+    .detail-tag.is-crossed .detail-tag-text {
+      opacity: 0.48;
+      text-decoration: line-through;
+    }
+
+    .inline-mini-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .mini-icon-btn {
+      background: transparent;
+      border: none;
+      color: var(--ink-muted);
+      font-size: 11px;
+      font-weight: 900;
+      line-height: 1;
+      padding: 1px 3px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .mini-icon-btn:hover {
+      background: #eadbc3;
+      color: var(--ink);
+    }
+
+    .mini-icon-btn.is-del:hover {
+      background: #f5d0ca;
+      color: var(--diner-red);
+    }
+
+    .inline-edit-input {
+      background: #fffdf9;
+      color: var(--ink);
+      border: 1.5px solid var(--diner-red);
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      width: 100%;
+      min-width: 68px;
+    }
+
+    .add-row {
+      display: flex;
+      gap: 5px;
+      margin-bottom: 10px;
+    }
+
+    .add-input {
+      flex: 1;
+      min-width: 0;
+      background: #fdf9f1;
+      color: var(--ink);
+      border: 1.5px solid var(--ink);
+      border-radius: 6px;
+      padding: 4px 7px;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .add-btn {
+      background: var(--gold-badge);
+      color: var(--ink);
+      border: 1.5px solid var(--ink);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 900;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .notes-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      max-height: 76px;
+      overflow-y: auto;
+      margin-bottom: 10px;
+    }
+
+    .notes-list li {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      background: #fdf9f1;
+      border: 1px solid var(--ink);
+      border-radius: 6px;
+      padding: 3px 7px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .note-text {
+      flex: 1;
+      min-width: 0;
+      word-break: break-word;
+    }
+
+    .detail-map-btn {
+      display: block;
+      width: 100%;
+      background: var(--diner-red);
+      color: var(--card-bg);
+      border: 2px solid var(--ink);
+      border-radius: 8px;
+      padding: 8px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 900;
+      text-decoration: none;
+      box-shadow: 2px 2px 0 var(--ink);
+      margin-bottom: 7px;
+    }
+
+    .detail-like-btn {
+      width: 100%;
+      background: #fdf9f1;
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      border-radius: 8px;
+      padding: 8px;
+      font-size: 12px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 2px 2px 0 var(--ink);
+      margin-bottom: 7px;
+    }
+
+    .detail-copy-btn {
+      width: 100%;
+      background: var(--gold-badge);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      border-radius: 8px;
+      padding: 7px;
+      font-size: 12px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 2px 2px 0 var(--ink);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="viewport-shell">
+    <main id="stage-canvas" class="stage-canvas">
+
+      <section id="cover-screen" class="cover-screen" aria-label="美食地圖封面">
+        <div class="cover-divider-ribbon" aria-hidden="true"></div>
+        <div class="cover-card">
+          <div class="cover-badges">
+            <span class="cover-badge">PIXEL DINER</span>
+            <span class="cover-badge">MULTIPLAYER TABLE</span>
+          </div>
+          <div class="cover-en">Welcome</div>
+          <h1 class="cover-zh">美食地圖</h1>
+          <p class="cover-sub">點選進入後，會先看到選單牌，點開選單挑菜再看食物與排名</p>
+          <div class="cover-actions">
+            <button id="cover-enter-btn" class="cover-enter-btn" type="button">GO</button>
+            <button id="cover-random-btn" class="cover-random-btn" type="button">🎲 隨機挑一道</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="checker-ribbon ribbon-top" aria-hidden="true"></div>
+      <div class="checker-ribbon ribbon-bottom" aria-hidden="true"></div>
+
+      <button id="top-menu-btn" class="top-left-btn" type="button">☰ 選單</button>
+      <div class="top-right-pill">MULTIPLAYER TABLE</div>
+      <div class="online-sub"><span id="sync-dot" class="online-dot is-local"></span><span id="sync-mode-label">連線中</span>在線：<strong id="online-count">1</strong>｜完食：<strong id="finished-count">0</strong></div>
+
+      <section id="menu-sign-stage" class="menu-sign-stage" aria-label="美式選單牌">
+        <div id="diner-menu-sign" class="diner-menu-sign" title="點開選單挑選餐點">
+          <div class="sign-top-ribbon">DINER MENU</div>
+          <div class="sign-main-title">今日選單</div>
+          <p class="sign-desc">點開選單看看有哪些菜，挑一道喜歡的吧！</p>
+          <span class="sign-open-cta">點擊展開菜色清單</span>
+        </div>
+      </section>
+
+      <section id="dish-catalog-panel" class="dish-catalog-panel" aria-label="菜色選擇清單">
+        <div class="catalog-card">
+          <div class="catalog-head">
+            <h2 class="catalog-heading">🍽️ 選擇想看的餐點</h2>
+            <button id="close-catalog-btn" class="catalog-close-btn" type="button" title="關閉菜色清單">✕</button>
+          </div>
+          <div id="catalog-grid" class="catalog-grid"></div>
+        </div>
+      </section>
+
+      <section id="picked-food-stage" class="picked-food-stage" aria-label="已選餐點展示">
+        <div id="picked-food-target" class="picked-food-target" title="點擊食物展開兩側排名與細項卡片">
+          <img id="picked-food-img" class="picked-food-img" alt="已選餐點" />
+        </div>
+        <div class="picked-controls-row">
+          <button id="picked-food-pill" class="picked-food-pill" type="button">
+            <span id="picked-food-title">美式起司漢堡餐</span>
+            <span class="sub-tip">點擊看排名與細項</span>
+          </button>
+          <button id="bite-mini-btn" class="bite-mini-btn" type="button">
+            吃一口 (<span id="bites-left">6</span>/6)
+          </button>
+          <button id="refill-mini-btn" class="refill-mini-btn" type="button" title="補滿">↺</button>
+        </div>
+      </section>
+
+      <aside id="left-rank-card" class="side-mini-card left-rank-card" aria-label="熱門排名小卡片">
+        <div class="mini-card-head">
+          <span>🏆 熱門排名</span>
+          <span id="rank-mode-sub">無資料・排名 0</span>
+        </div>
+        <div id="rank-list" class="rank-list"></div>
+      </aside>
+
+      <aside id="right-detail-card" class="side-mini-card right-detail-card" aria-label="餐點細項小卡片">
+        <div class="mini-card-head">
+          <span>🍽️ 餐點細項</span>
+          <button id="close-cards-btn" class="mini-close-btn" type="button" title="收起兩側卡片">✕</button>
+        </div>
+
+        <span id="right-rank-badge" class="right-rank-badge is-zero">排名 0（0 想吃）</span>
+        <h2 id="detail-title" class="detail-title">菜名</h2>
+        <div id="detail-kcal" class="detail-kcal">0 kcal</div>
+
+        <div class="detail-sub-label">INGREDIENTS / 食材標註（自訂食材可✎修改）</div>
+        <div id="detail-tags" class="detail-tags"></div>
+        <form id="add-tag-form" class="add-row">
+          <input id="tag-input" class="add-input" type="text" maxlength="12" placeholder="新增自訂食材..." />
+          <button class="add-btn" type="submit">+ 加入</button>
+        </form>
+
+        <div class="detail-sub-label">NOTES / 餐桌短評（✎可修改）</div>
+        <form id="add-note-form" class="add-row" style="margin-bottom:5px;">
+          <input id="note-input" class="add-input" type="text" maxlength="24" placeholder="寫下口感或備忘..." />
+          <button class="add-btn" type="submit">留言</button>
+        </form>
+        <ul id="notes-list" class="notes-list"></ul>
+
+        <div class="detail-sub-label">LOCATION / 實際地點</div>
+        <a id="detail-map-btn" class="detail-map-btn" href="#" target="_blank" rel="noopener noreferrer">
+          開啟 Google 地圖 ➔
+        </a>
+
+        <button id="detail-like-btn" class="detail-like-btn" type="button">
+          👍 想吃 (<span id="detail-like-count">0</span>)
+        </button>
+
+        <button id="detail-copy-btn" class="detail-copy-btn" type="button">
+          📋 複製推薦資訊
+        </button>
+      </aside>
+
+    </main>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script>
+    const STAGE_W = 1200;
+    const STAGE_H = 800;
+    const MAX_BITES = 6;
+    const ONLINE_TTL_MS = 15000;
+
+    const FIREBASE_CONFIG = {
+      databaseURL: "https://foodie-map-650d2-default-rtdb.asia-southeast1.firebasedatabase.app/",
+      projectId: "foodie-map-650d2"
+    };
+    const CLOUD_ROOM_PATH = "pixel_diner_table_v1";
+
+    const MENU_ITEMS = [
+      {
+        id: "burger",
+        title: "美式起司漢堡餐",
+        kcal: 840,
+        imgSrc: "image/漢堡.png",
+        bgMode: "dark",
+        tags: ["厚牛肉排", "烤麵包", "融化起司", "薯條", "生菜"],
+        placeLabel: "美式漢堡店",
+        mapUrl: "https://maps.app.goo.gl/tLaWsLvj9gnv6fSj7"
+      },
+      {
+        id: "hotpot",
+        title: "個人小火鍋",
+        kcal: 720,
+        imgSrc: "image/火鍋.png",
+        bgMode: "dark",
+        tags: ["高湯鍋底", "肉片", "香菇", "青菜", "豆腐"],
+        placeLabel: "經典小火鍋店",
+        mapUrl: "https://maps.app.goo.gl/ud1LPoiBF78VwBeL8"
+      },
+      {
+        id: "pizza",
+        title: "美式臘腸披薩",
+        kcal: 860,
+        imgSrc: "image/披薩.png",
+        bgMode: "light",
+        tags: ["烤餅皮", "起司", "義式臘腸", "羅勒葉"],
+        placeLabel: "美式披薩店",
+        mapUrl: "https://maps.app.goo.gl/UJrW7W2cvUetSMA78"
+      },
+      {
+        id: "ramen",
+        title: "蛤蜊柚香拉麵",
+        kcal: 640,
+        imgSrc: "image/拉麵.png",
+        bgMode: "dark",
+        tags: ["細拉麵", "叉燒", "蛤蜊", "柚子皮"],
+        placeLabel: "日式拉麵店",
+        mapUrl: "https://maps.app.goo.gl/eZJmYk1ybx8MgWoeA"
+      },
+      {
+        id: "pancake",
+        title: "芒果舒芙蕾鬆餅",
+        kcal: 590,
+        imgSrc: "image/鬆餅.png",
+        bgMode: "dark",
+        tags: ["舒芙蕾", "芒果丁", "鮮奶油", "冰淇淋"],
+        placeLabel: "美式鬆餅店",
+        mapUrl: "https://maps.app.goo.gl/ry5ESG1u9CvZp4wK9"
+      },
+      {
+        id: "steak",
+        title: "海陸龍蝦牛排餐",
+        kcal: 980,
+        imgSrc: "image/牛排.png",
+        bgMode: "dark",
+        tags: ["厚切牛排", "焗烤龍蝦", "青花菜", "烤番茄"],
+        placeLabel: "美式牛排館",
+        mapUrl: "https://maps.app.goo.gl/rhHmqf7121AdsZUk6"
+      },
+      {
+        id: "pasta",
+        title: "炙燒肉片貝殼麵",
+        kcal: 710,
+        imgSrc: "image/義大利麵.png",
+        bgMode: "dark",
+        tags: ["貝殼麵", "濃郁醬汁", "海苔絲", "炙燒肉片"],
+        placeLabel: "義式餐酒館",
+        mapUrl: "https://maps.app.goo.gl/UJrW7W2cvUetSMA78"
+      }
+    ];
+
+    const STORAGE_KEY = "food_map_cloud_v19";
+    const PRESENCE_CHANNEL_NAME = "pixel_diner_presence_v19";
+    const stageCanvas = document.getElementById("stage-canvas");
+
+    const coverScreen = document.getElementById("cover-screen");
+    const coverEnterBtn = document.getElementById("cover-enter-btn");
+    const coverRandomBtn = document.getElementById("cover-random-btn");
+
+    const topMenuBtn = document.getElementById("top-menu-btn");
+    const syncDotEl = document.getElementById("sync-dot");
+    const syncModeLabelEl = document.getElementById("sync-mode-label");
+    const onlineCountEl = document.getElementById("online-count");
+    const finishedCountEl = document.getElementById("finished-count");
+    const menuSignStage = document.getElementById("menu-sign-stage");
+    const dinerMenuSign = document.getElementById("diner-menu-sign");
+
+    const dishCatalogPanel = document.getElementById("dish-catalog-panel");
+    const closeCatalogBtn = document.getElementById("close-catalog-btn");
+    const catalogGrid = document.getElementById("catalog-grid");
+
+    const pickedFoodStage = document.getElementById("picked-food-stage");
+    const pickedFoodTarget = document.getElementById("picked-food-target");
+    const pickedFoodPill = document.getElementById("picked-food-pill");
+    const pickedFoodImg = document.getElementById("picked-food-img");
+    const pickedFoodTitle = document.getElementById("picked-food-title");
+    const biteMiniBtn = document.getElementById("bite-mini-btn");
+    const refillMiniBtn = document.getElementById("refill-mini-btn");
+    const bitesLeftEl = document.getElementById("bites-left");
+
+    const leftRankCard = document.getElementById("left-rank-card");
+    const rightDetailCard = document.getElementById("right-detail-card");
+    const closeCardsBtn = document.getElementById("close-cards-btn");
+
+    const rankModeSubEl = document.getElementById("rank-mode-sub");
+    const rankListEl = document.getElementById("rank-list");
+    const rightRankBadge = document.getElementById("right-rank-badge");
+    const detailTitle = document.getElementById("detail-title");
+    const detailKcal = document.getElementById("detail-kcal");
+    const detailTags = document.getElementById("detail-tags");
+    const addTagForm = document.getElementById("add-tag-form");
+    const tagInput = document.getElementById("tag-input");
+    const addNoteForm = document.getElementById("add-note-form");
+    const noteInput = document.getElementById("note-input");
+    const notesListEl = document.getElementById("notes-list");
+    const detailMapBtn = document.getElementById("detail-map-btn");
+    const detailLikeBtn = document.getElementById("detail-like-btn");
+    const detailLikeCount = document.getElementById("detail-like-count");
+    const detailCopyBtn = document.getElementById("detail-copy-btn");
+
+    const transparentCache = {};
+    const savedState = loadSavedState();
+
+    const wantToEatStats = createZeroStats();
+    const myEatCounts = savedState.myEatCounts;
+    let myFinishedCount = savedState.myFinishedCount;
+
+    const addedTagsMap = savedState.addedTagsMap;
+    const crossedTagsMap = savedState.crossedTagsMap;
+    const notesMap = savedState.notesMap;
+
+    let viewMode = "sign";
+    let selectedDishId = MENU_ITEMS[0].id;
+    let areCardsOpen = false;
+    let bitesEaten = 0;
+
+    function createZeroStats() {
+      const stats = {};
+      MENU_ITEMS.forEach((item) => {
+        stats[item.id] = 0;
+      });
+      return stats;
+    }
+
+    function getDefaultTags(dishId) {
+      const item = MENU_ITEMS.find((i) => i.id === dishId);
+      return item ? [...item.tags] : [];
+    }
+
+    function getAllTagsForDish(dishId) {
+      return [...getDefaultTags(dishId), ...(addedTagsMap[dishId] || [])];
+    }
+
+    function loadSavedState() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+        const eatStats = createZeroStats();
+        MENU_ITEMS.forEach((item) => {
+          const e = saved.myEatCounts && saved.myEatCounts[item.id];
+          eatStats[item.id] = typeof e === "number" && e >= 0 ? e : 0;
+        });
+        return {
+          myEatCounts: eatStats,
+          myFinishedCount: typeof saved.myFinishedCount === "number" && saved.myFinishedCount >= 0 ? saved.myFinishedCount : 0,
+          addedTagsMap: saved.addedTagsMap || {},
+          crossedTagsMap: saved.crossedTagsMap || {},
+          notesMap: saved.notesMap || {}
+        };
+      } catch (_) {
+        return {
+          myEatCounts: createZeroStats(),
+          myFinishedCount: 0,
+          addedTagsMap: {},
+          crossedTagsMap: {},
+          notesMap: {}
+        };
+      }
+    }
+
+    function saveLocalCache() {
+      try {
+        localStorage.setItem(
+          STORAGE_KEY,
+          JSON.stringify({
+            myEatCounts,
+            myFinishedCount,
+            addedTagsMap,
+            crossedTagsMap,
+            notesMap
+          })
+        );
+      } catch (_) {}
+    }
+
+    function syncTagsToCloud(dishId) {
+      saveLocalCache();
+      if (cloudRoomRef) {
+        cloudRoomRef.child("addedTagsMap/" + dishId).set(addedTagsMap[dishId] || []).catch(() => {});
+        cloudRoomRef.child("crossedTagsMap/" + dishId).set(crossedTagsMap[dishId] || []).catch(() => {});
+      }
+    }
+
+    function syncNotesToCloud(dishId) {
+      saveLocalCache();
+      if (cloudRoomRef) {
+        cloudRoomRef.child("notesMap/" + dishId).set(notesMap[dishId] || []).catch(() => {});
+      }
+    }
+
+    function addWantToEat(dishId) {
+      wantToEatStats[dishId] = (wantToEatStats[dishId] || 0) + 1;
+      if (cloudRoomRef && typeof firebase !== "undefined") {
+        cloudRoomRef.child("wantToEatStats/" + dishId).set(firebase.database.ServerValue.increment(1)).catch(() => {});
+      }
+    }
+
+    function hasAnyWantData() {
+      return MENU_ITEMS.some((item) => (wantToEatStats[item.id] || 0) > 0);
+    }
+
+    function getRankedItems() {
+      if (!hasAnyWantData()) {
+        return [...MENU_ITEMS];
+      }
+      return [...MENU_ITEMS].sort((a, b) => (wantToEatStats[b.id] || 0) - (wantToEatStats[a.id] || 0));
+    }
+
+    function updateStageScale() {
+      const scale = Math.min(window.innerWidth / STAGE_W, window.innerHeight / STAGE_H);
+      stageCanvas.style.transform = `scale(${scale})`;
+    }
+
+    window.addEventListener("resize", updateStageScale);
+
+    function applyTransparentBg(item, imgElement) {
+      if (transparentCache[item.id]) {
+        imgElement.src = transparentCache[item.id];
+        return;
+      }
+      const probe = new Image();
+      probe.onload = () => {
+        try {
+          const w = probe.naturalWidth;
+          const h = probe.naturalHeight;
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(probe, 0, 0);
+
+          const imgData = ctx.getImageData(0, 0, w, h);
+          const data = imgData.data;
+          const visited = new Uint8Array(w * h);
+
+          const isBg = (idx) => {
+            const p = idx * 4;
+            const r = data[p];
+            const g = data[p + 1];
+            const b = data[p + 2];
+            const a = data[p + 3];
+            if (a < 20) return true;
+            if (item.bgMode === "dark") return r < 28 && g < 28 && b < 28;
+            return r > 242 && g > 242 && b > 242;
+          };
+
+          const stack = [];
+          for (let x = 0; x < w; x++) stack.push(x, (h - 1) * w + x);
+          for (let y = 0; y < h; y++) stack.push(y * w, y * w + (w - 1));
+
+          while (stack.length > 0) {
+            const idx = stack.pop();
+            if (visited[idx]) continue;
+            visited[idx] = 1;
+            if (!isBg(idx)) continue;
+
+            data[idx * 4 + 3] = 0;
+            const x = idx % w;
+            const y = (idx - x) / w;
+            if (x > 0) stack.push(idx - 1);
+            if (x < w - 1) stack.push(idx + 1);
+            if (y > 0) stack.push(idx - w);
+            if (y < h - 1) stack.push(idx + w);
+          }
+
+          ctx.putImageData(imgData, 0, 0);
+          const url = canvas.toDataURL("image/png");
+          transparentCache[item.id] = url;
+          imgElement.src = url;
+        } catch (_) {
+          imgElement.src = item.imgSrc;
+        }
+      };
+      probe.onerror = () => {
+        imgElement.src = item.imgSrc;
+      };
+      probe.src = item.imgSrc;
+    }
+
+    function updateBiteVisual(active) {
+      const remaining = Math.max(0, MAX_BITES - bitesEaten);
+      bitesLeftEl.textContent = remaining;
+      const scale = Math.max(0.32, 1 - bitesEaten * 0.11);
+      const tilt = bitesEaten % 2 === 0 ? bitesEaten * 1.5 : -bitesEaten * 1.5;
+      pickedFoodImg.style.transform = `scale(${scale}) rotate(${tilt}deg)`;
+      const leftKcal = Math.max(0, Math.round(active.kcal * (remaining / MAX_BITES)));
+      detailKcal.textContent = bitesEaten === 0 ? `${active.kcal} kcal` : `${leftKcal} / ${active.kcal} kcal`;
+    }
+
+    function startInlineCustomTagEdit(dishId, customIdx, tagSpan) {
+      const list = addedTagsMap[dishId] || [];
+      const currentVal = list[customIdx] || "";
+      const input = document.createElement("input");
+      input.type = "text";
+      input.maxLength = 12;
+      input.value = currentVal;
+      input.className = "inline-edit-input";
+      input.style.width = Math.max(64, currentVal.length * 14 + 16) + "px";
+
+      tagSpan.innerHTML = "";
+      tagSpan.appendChild(input);
+      input.focus();
+      input.select();
+
+      let done = false;
+      const commit = () => {
+        if (done) return;
+        done = true;
+        const nextVal = input.value.trim();
+        if (nextVal) {
+          const oldVal = list[customIdx];
+          list[customIdx] = nextVal;
+          const crossed = crossedTagsMap[dishId] || [];
+          const cIdx = crossed.indexOf(oldVal);
+          if (cIdx >= 0) crossed[cIdx] = nextVal;
+          syncTagsToCloud(dishId);
+        }
+        renderTags(dishId);
+      };
+
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          commit();
+        } else if (e.key === "Escape") {
+          done = true;
+          renderTags(dishId);
+        }
+      });
+      input.addEventListener("blur", commit);
+    }
+
+    function renderTags(dishId) {
+      const defaultTags = getDefaultTags(dishId);
+      const customTags = addedTagsMap[dishId] || [];
+      const crossed = crossedTagsMap[dishId] || [];
+      detailTags.innerHTML = "";
+
+      const createTagChip = (tag, isCustom, customIdx) => {
+        const span = document.createElement("span");
+        span.className =
+          "detail-tag" +
+          (isCustom ? " is-custom" : "") +
+          (crossed.includes(tag) ? " is-crossed" : "");
+
+        const textEl = document.createElement("span");
+        textEl.className = "detail-tag-text";
+        textEl.textContent = tag;
+        textEl.title = "點擊劃線／取消劃線";
+        textEl.addEventListener("click", () => {
+          crossedTagsMap[dishId] = crossedTagsMap[dishId] || [];
+          const pos = crossedTagsMap[dishId].indexOf(tag);
+          if (pos >= 0) crossedTagsMap[dishId].splice(pos, 1);
+          else crossedTagsMap[dishId].push(tag);
+          syncTagsToCloud(dishId);
+          span.classList.toggle("is-crossed");
+        });
+
+        span.appendChild(textEl);
+
+        if (isCustom) {
+          const actions = document.createElement("span");
+          actions.className = "inline-mini-actions";
+
+          const editBtn = document.createElement("button");
+          editBtn.type = "button";
+          editBtn.className = "mini-icon-btn";
+          editBtn.textContent = "✎";
+          editBtn.title = "修改自訂食材";
+          editBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            startInlineCustomTagEdit(dishId, customIdx, span);
+          });
+
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "mini-icon-btn is-del";
+          delBtn.textContent = "×";
+          delBtn.title = "刪除此自訂食材";
+          delBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            addedTagsMap[dishId].splice(customIdx, 1);
+            if (crossedTagsMap[dishId]) {
+              crossedTagsMap[dishId] = crossedTagsMap[dishId].filter((t) => t !== tag);
+            }
+            syncTagsToCloud(dishId);
+            renderTags(dishId);
+          });
+
+          actions.append(editBtn, delBtn);
+          span.appendChild(actions);
+        }
+
+        detailTags.appendChild(span);
+      };
+
+      defaultTags.forEach((tag) => createTagChip(tag, false, -1));
+      customTags.forEach((tag, idx) => createTagChip(tag, true, idx));
+    }
+
+    function startInlineNoteEdit(dishId, idx, liEl) {
+      const list = notesMap[dishId] || [];
+      const currentVal = list[idx] || "";
+      const input = document.createElement("input");
+      input.type = "text";
+      input.maxLength = 24;
+      input.value = currentVal;
+      input.className = "inline-edit-input";
+
+      liEl.innerHTML = "";
+      liEl.appendChild(input);
+      input.focus();
+      input.select();
+
+      let done = false;
+      const commit = () => {
+        if (done) return;
+        done = true;
+        const nextVal = input.value.trim();
+        if (nextVal) {
+          list[idx] = nextVal;
+          syncNotesToCloud(dishId);
+        }
+        renderNotes(dishId);
+      };
+
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          commit();
+        } else if (e.key === "Escape") {
+          done = true;
+          renderNotes(dishId);
+        }
+      });
+      input.addEventListener("blur", commit);
+    }
+
+    function renderNotes(dishId) {
+      notesListEl.innerHTML = "";
+      (notesMap[dishId] || []).forEach((txt, idx) => {
+        const li = document.createElement("li");
+
+        const textEl = document.createElement("span");
+        textEl.className = "note-text";
+        textEl.textContent = txt;
+
+        const actions = document.createElement("span");
+        actions.className = "inline-mini-actions";
+
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "mini-icon-btn";
+        editBtn.textContent = "✎";
+        editBtn.title = "修改這則短評";
+        editBtn.addEventListener("click", () => startInlineNoteEdit(dishId, idx, li));
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "mini-icon-btn is-del";
+        delBtn.textContent = "×";
+        delBtn.title = "刪除這則短評";
+        delBtn.addEventListener("click", () => {
+          notesMap[dishId].splice(idx, 1);
+          syncNotesToCloud(dishId);
+          renderNotes(dishId);
+        });
+
+        actions.append(editBtn, delBtn);
+        li.append(textEl, actions);
+        notesListEl.appendChild(li);
+      });
+    }
+
+    function syncViewState() {
+      menuSignStage.classList.toggle("is-hidden", viewMode !== "sign");
+      dishCatalogPanel.classList.toggle("is-open", viewMode === "catalog");
+      pickedFoodStage.classList.toggle("is-visible", viewMode === "food");
+      if (viewMode !== "food") {
+        closeSideCards(false);
+      }
+    }
+
+    function render() {
+      const hasWant = hasAnyWantData();
+      const ranked = getRankedItems();
+      const activeIdx = ranked.findIndex((i) => i.id === selectedDishId);
+      const active = activeIdx >= 0 ? ranked[activeIdx] : ranked[0];
+      const rankNum = hasWant ? (activeIdx >= 0 ? activeIdx : 0) + 1 : 0;
+      const wantCount = wantToEatStats[active.id] || 0;
+      const eatCount = myEatCounts[active.id] || 0;
+
+      finishedCountEl.textContent = myFinishedCount;
+      pickedFoodTitle.textContent = `${active.title}（已吃 ${eatCount} 次）`;
+      applyTransparentBg(active, pickedFoodImg);
+
+      rankModeSubEl.textContent = hasWant ? "依想吃排序" : "無資料・排名 0";
+
+      catalogGrid.innerHTML = "";
+      MENU_ITEMS.forEach((item) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "catalog-dish-btn";
+        const thumb = document.createElement("img");
+        thumb.className = "catalog-dish-img";
+        thumb.alt = item.title;
+        applyTransparentBg(item, thumb);
+
+        const nameEl = document.createElement("span");
+        nameEl.className = "catalog-dish-name";
+        nameEl.textContent = item.title;
+
+        const kcalEl = document.createElement("span");
+        kcalEl.className = "catalog-dish-kcal";
+        kcalEl.textContent = `${item.kcal} kcal`;
+
+        btn.append(thumb, nameEl, kcalEl);
+        btn.addEventListener("click", () => {
+          selectedDishId = item.id;
+          bitesEaten = 0;
+          viewMode = "food";
+          syncViewState();
+          render();
+        });
+        catalogGrid.appendChild(btn);
+      });
+
+      rankListEl.innerHTML = "";
+      ranked.forEach((item, idx) => {
+        const itemWant = wantToEatStats[item.id] || 0;
+        const displayRank = hasWant ? idx + 1 : 0;
+        const isZero = !hasWant || itemWant === 0;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "rank-row-btn" + (item.id === active.id ? " is-selected" : "");
+        btn.innerHTML = `
+          <div class="rank-left-group">
+            <span class="rank-badge ${isZero ? "is-zero" : displayRank === 1 ? "top-1" : ""}">${displayRank}</span>
+            <span class="rank-name">${item.title}</span>
+          </div>
+          <span class="kcal-tag">${itemWant} 想吃</span>
+        `;
+        btn.addEventListener("click", () => {
+          selectedDishId = item.id;
+          bitesEaten = 0;
+          render();
+        });
+        rankListEl.appendChild(btn);
+      });
+
+      rightRankBadge.textContent = rankNum === 0 ? `排名 0（${wantCount} 想吃）` : `目前第 ${rankNum} 名（${wantCount} 想吃）`;
+      rightRankBadge.classList.toggle("is-zero", rankNum === 0);
+      detailTitle.textContent = active.title;
+      detailMapBtn.href = active.mapUrl;
+      detailLikeCount.textContent = wantCount;
+
+      renderTags(active.id);
+      renderNotes(active.id);
+      updateBiteVisual(active);
+    }
+
+    function openSideCards() {
+      if (viewMode !== "food") return;
+      render();
+      areCardsOpen = true;
+      pickedFoodStage.classList.add("is-shifted");
+      leftRankCard.classList.add("is-open");
+      rightDetailCard.classList.add("is-open");
+    }
+
+    function closeSideCards(shouldRender = true) {
+      areCardsOpen = false;
+      pickedFoodStage.classList.remove("is-shifted");
+      leftRankCard.classList.remove("is-open");
+      rightDetailCard.classList.remove("is-open");
+      if (shouldRender) render();
+    }
+
+    function eatOneBite() {
+      if (viewMode !== "food") return;
+      bitesEaten += 1;
+      const active = MENU_ITEMS.find((i) => i.id === selectedDishId) || MENU_ITEMS[0];
+      updateBiteVisual(active);
+
+      if (bitesEaten >= MAX_BITES) {
+        myEatCounts[active.id] = (myEatCounts[active.id] || 0) + 1;
+        myFinishedCount += 1;
+        saveLocalCache();
+
+        const idx = MENU_ITEMS.findIndex((i) => i.id === selectedDishId);
+        const next = MENU_ITEMS[(idx + 1) % MENU_ITEMS.length];
+        selectedDishId = next.id;
+        bitesEaten = 0;
+        render();
+      }
+    }
+
+    const clientId = "user_" + Math.random().toString(36).slice(2, 10);
+    const presenceChannel =
+      typeof BroadcastChannel !== "undefined"
+        ? new BroadcastChannel(PRESENCE_CHANNEL_NAME)
+        : null;
+    const peersLastSeen = new Map();
+
+    let cloudDb = null;
+    let cloudRoomRef = null;
+    let cloudOnlineRef = null;
+    let isCloudConnected = false;
+
+    function updateLocalPresenceCount() {
+      const now = Date.now();
+      peersLastSeen.set(clientId, now);
+      for (const [id, lastTime] of peersLastSeen.entries()) {
+        if (id !== clientId && now - lastTime > ONLINE_TTL_MS) {
+          peersLastSeen.delete(id);
+        }
+      }
+      if (!isCloudConnected && onlineCountEl) {
+        onlineCountEl.textContent = String(Math.max(1, peersLastSeen.size));
+      }
+    }
+
+    function broadcastPresence(type = "ping") {
+      if (!presenceChannel) return;
+      presenceChannel.postMessage({ type, id: clientId, ts: Date.now() });
+    }
+
+    if (presenceChannel) {
+      presenceChannel.addEventListener("message", (event) => {
+        const data = event.data || {};
+        if (!data.id || data.id === clientId) return;
+        if (data.type === "bye") {
+          peersLastSeen.delete(data.id);
+        } else {
+          peersLastSeen.set(data.id, Date.now());
+          if (data.type === "hello") {
+            broadcastPresence("ping");
+          }
+        }
+        updateLocalPresenceCount();
+      });
+    }
+
+    function sendCloudHeartbeat() {
+      if (isCloudConnected && cloudOnlineRef && typeof firebase !== "undefined") {
+        cloudOnlineRef.set({
+          online: true,
+          lastSeen: firebase.database.ServerValue.TIMESTAMP
+        }).catch(() => {});
+      }
+    }
+
+    function initCloudSync() {
+      const hasConfig = Boolean(FIREBASE_CONFIG.databaseURL && typeof firebase !== "undefined");
+      if (!hasConfig) {
+        syncDotEl.classList.add("is-local");
+        syncModeLabelEl.textContent = "本機";
+        return;
+      }
+
+      try {
+        if (!firebase.apps.length) {
+          firebase.initializeApp(FIREBASE_CONFIG);
+        }
+        cloudDb = firebase.database();
+        cloudRoomRef = cloudDb.ref(CLOUD_ROOM_PATH + "/state");
+        cloudOnlineRef = cloudDb.ref(CLOUD_ROOM_PATH + "/online/" + clientId);
+
+        cloudDb.ref(".info/connected").on("value", (snap) => {
+          isCloudConnected = snap.val() === true;
+          if (isCloudConnected) {
+            syncDotEl.classList.remove("is-local");
+            syncModeLabelEl.textContent = "雲端";
+            sendCloudHeartbeat();
+            cloudOnlineRef.onDisconnect().remove();
+          } else {
+            syncDotEl.classList.add("is-local");
+            syncModeLabelEl.textContent = "本機";
+            updateLocalPresenceCount();
+          }
+        });
+
+        cloudDb.ref(CLOUD_ROOM_PATH + "/online").on("value", (snap) => {
+          const val = snap.val() || {};
+          const now = Date.now();
+          let activePeers = 0;
+
+          Object.entries(val).forEach(([id, entry]) => {
+            if (id === clientId) {
+              activePeers += 1;
+              return;
+            }
+            const ts = typeof entry === "number"
+              ? entry
+              : (entry && typeof entry.lastSeen === "number" ? entry.lastSeen : 0);
+            if (ts > 0 && now - ts <= ONLINE_TTL_MS) {
+              activePeers += 1;
+            }
+          });
+
+          if (isCloudConnected) {
+            onlineCountEl.textContent = String(Math.max(1, activePeers));
+          }
+        });
+
+        cloudRoomRef.on("value", (snap) => {
+          const val = snap.val();
+          if (!val) {
+            MENU_ITEMS.forEach((item) => {
+              wantToEatStats[item.id] = 0;
+            });
+            render();
+            return;
+          }
+
+          MENU_ITEMS.forEach((item) => {
+            const remoteWant =
+              val.wantToEatStats && typeof val.wantToEatStats[item.id] === "number"
+                ? val.wantToEatStats[item.id]
+                : 0;
+            wantToEatStats[item.id] = Math.max(0, remoteWant);
+
+            if (val.addedTagsMap && Array.isArray(val.addedTagsMap[item.id])) {
+              addedTagsMap[item.id] = [...val.addedTagsMap[item.id]];
+            }
+            if (val.crossedTagsMap && Array.isArray(val.crossedTagsMap[item.id])) {
+              crossedTagsMap[item.id] = [...val.crossedTagsMap[item.id]];
+            }
+            if (val.notesMap && Array.isArray(val.notesMap[item.id])) {
+              notesMap[item.id] = [...val.notesMap[item.id]];
+            }
+          });
+
+          render();
+        });
+      } catch (_) {
+        syncDotEl.classList.add("is-local");
+        syncModeLabelEl.textContent = "本機";
+      }
+    }
+
+    window.addEventListener("beforeunload", () => {
+      broadcastPresence("bye");
+      if (cloudOnlineRef) {
+        cloudOnlineRef.remove().catch(() => {});
+      }
+    });
+
+    setInterval(() => {
+      broadcastPresence("ping");
+      updateLocalPresenceCount();
+      sendCloudHeartbeat();
+    }, 3000);
+
+    coverEnterBtn.addEventListener("click", () => {
+      viewMode = "sign";
+      syncViewState();
+      coverScreen.classList.add("is-hidden");
+    });
+
+    coverRandomBtn.addEventListener("click", () => {
+      const picked = MENU_ITEMS[Math.floor(Math.random() * MENU_ITEMS.length)];
+      selectedDishId = picked.id;
+      bitesEaten = 0;
+      viewMode = "food";
+      syncViewState();
+      render();
+      coverScreen.classList.add("is-hidden");
+    });
+
+    dinerMenuSign.addEventListener("click", () => {
+      viewMode = "catalog";
+      syncViewState();
+    });
+
+    topMenuBtn.addEventListener("click", () => {
+      viewMode = viewMode === "catalog" ? "sign" : "catalog";
+      syncViewState();
+    });
+
+    closeCatalogBtn.addEventListener("click", () => {
+      viewMode = "sign";
+      syncViewState();
+    });
+
+    pickedFoodTarget.addEventListener("click", () => openSideCards());
+    pickedFoodPill.addEventListener("click", () => openSideCards());
+    closeCardsBtn.addEventListener("click", () => closeSideCards(true));
+
+    biteMiniBtn.addEventListener("click", eatOneBite);
+    refillMiniBtn.addEventListener("click", () => {
+      bitesEaten = 0;
+      const active = MENU_ITEMS.find((i) => i.id === selectedDishId) || MENU_ITEMS[0];
+      updateBiteVisual(active);
+    });
+
+    detailLikeBtn.addEventListener("click", () => {
+      addWantToEat(selectedDishId);
+      render();
+    });
+
+    addTagForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const val = tagInput.value.trim();
+      if (!val) return;
+      addedTagsMap[selectedDishId] = addedTagsMap[selectedDishId] || [];
+      addedTagsMap[selectedDishId].push(val);
+      tagInput.value = "";
+      syncTagsToCloud(selectedDishId);
+      renderTags(selectedDishId);
+    });
+
+    addNoteForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const val = noteInput.value.trim();
+      if (!val) return;
+      notesMap[selectedDishId] = notesMap[selectedDishId] || [];
+      notesMap[selectedDishId].unshift(val);
+      noteInput.value = "";
+      syncNotesToCloud(selectedDishId);
+      renderNotes(selectedDishId);
+    });
+
+    detailCopyBtn.addEventListener("click", async () => {
+      const active = MENU_ITEMS.find((i) => i.id === selectedDishId) || MENU_ITEMS[0];
+      const tags = getAllTagsForDish(active.id).join("、");
+      const text = `${active.title}（${active.kcal} kcal）｜食材：${tags}｜地圖：${active.mapUrl}`;
+      try {
+        await navigator.clipboard.writeText(text);
+        detailCopyBtn.textContent = "✓ 已複製推薦資訊";
+        setTimeout(() => {
+          detailCopyBtn.textContent = "📋 複製推薦資訊";
+        }, 1400);
+      } catch (_) {}
+    });
+
+    stageCanvas.addEventListener("click", (e) => {
+      if (areCardsOpen && !e.target.closest("#left-rank-card, #right-detail-card, #picked-food-stage, #top-menu-btn, #cover-screen")) {
+        closeSideCards(true);
+      }
+    });
+
+    window.addEventListener("keydown", (e) => {
+      const tag = document.activeElement && document.activeElement.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      if (e.code !== "Space" && e.key !== " ") return;
+      if (!coverScreen.classList.contains("is-hidden")) return;
+      e.preventDefault();
+      if (e.repeat) return;
+
+      if (viewMode === "sign") {
+        viewMode = "catalog";
+        syncViewState();
+      } else if (viewMode === "food") {
+        if (areCardsOpen) closeSideCards(true);
+        else openSideCards();
+      }
+    });
+
+    broadcastPresence("hello");
+    updateLocalPresenceCount();
+    initCloudSync();
+    updateStageScale();
+    syncViewState();
+    render();
+  </script>
+</body>
+</html>
